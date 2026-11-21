@@ -4,7 +4,7 @@ use std::os::windows::ffi::OsStringExt;
 use std::path::Path;
 
 use serde::Serialize;
-use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, MAX_PATH};
+use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, MAX_PATH, RECT};
 use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
 use windows::Win32::Media::Audio::{
     AudioSessionStateActive, DEVICE_STATE_ACTIVE, IAudioSessionControl2, IAudioSessionManager2,
@@ -21,8 +21,9 @@ use windows::Win32::System::Threading::{
     PROCESS_NAME_FORMAT,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GW_OWNER, GWL_EXSTYLE, GetWindow, GetWindowLongPtrW, GetWindowTextLengthW,
-    GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible, WS_EX_TOOLWINDOW,
+    EnumWindows, GW_OWNER, GWL_EXSTYLE, GetClientRect, GetWindow, GetWindowLongPtrW,
+    GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible,
+    WS_EX_TOOLWINDOW,
 };
 use windows::core::{BOOL, Interface, PWSTR};
 
@@ -72,6 +73,14 @@ unsafe extern "system" fn enum_windows_cb(hwnd: HWND, lparam: LPARAM) -> BOOL {
     }
     .is_ok()
         && cloaked != 0
+    {
+        return BOOL(1);
+    }
+
+    let mut rect = RECT::default();
+    if unsafe { GetClientRect(hwnd, &mut rect) }.is_err()
+        || (rect.right - rect.left) < 2
+        || (rect.bottom - rect.top) < 2
     {
         return BOOL(1);
     }
