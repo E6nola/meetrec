@@ -1,49 +1,385 @@
-import { useState } from "react";
-import reactLogo from "./assets/react.svg";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import { Settings as SettingsIcon, X } from "lucide-react";
+
+import logoUrl from "./assets/logo.svg";
 import "./App.css";
+import { AudioMeterCard } from "./components/AudioMeterCard";
+import { ModeSwitcher } from "./components/ModeSwitcher";
+import { RecordDock } from "./components/RecordDock";
+import { SettingsModal } from "./components/SettingsModal";
+import { WindowPicker } from "./components/WindowPicker";
+import {
+  MetersPayload,
+  MicDeviceInfo,
+  RecordMode,
+  RecordingResult,
+  Settings,
+  WindowInfo,
+} from "./types";
+
+const INITIAL_METERS: MetersPayload = {
+  window_peak_db: -90,
+  window_rms_db: -90,
+  mic_peak_db: -90,
+  mic_rms_db: -90,
+  recording: false,
+  paused: false,
+  elapsed_ms: 0,
+};
 
 function App() {
-  const [greetMsg, setGreetMsg] = useState("");
-  const [name, setName] = useState("");
+  const [windows, setWindows] = useState<WindowInfo[]>([]);
+  const [mics, setMics] = useState<MicDeviceInfo[]>([]);
+  const [selectedHwnd, setSelectedHwnd] = useState<number | null>(null);
+  const [zenAvailable, setZenAvailable] = useState(false);
 
-  async function greet() {
-    // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-    setGreetMsg(await invoke("greet", { name }));
+  const [mode, setMode] = useState<RecordMode>("audio");
+  const [fps, setFps] = useState(30);
+  const [showCursor, setShowCursor] = useState(true);
+
+  const [settings, setSettings] = useState<Settings | null>(null);
+  const [meters, setMeters] = useState<MetersPayload>(INITIAL_METERS);
+  const [lastResult, setLastResult] = useState<RecordingResult | null>(null);
+
+  const [showSettings, setShowSettings] = useState(false);
+  const [loadingWindows, setLoadingWindows] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [banner, setBanner] = useState<string | null>(null);
+  const [silentWarning, setSilentWarning] = useState(false);
+
+  const lastWindowSoundRef = useRef<number>(Date.now());
+
+  const refreshWindows = useCallback(async () => {
+    setLoadingWindows(true);
+    try {
+      const list = await invoke<WindowInfo[]>("list_windows");
+      setWindows(list);
+    } catch (err) {
+      setBanner(String(err));
+    } finally {
+      setLoadingWindows(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const [cfg, micList, hasZen] = await Promise.all([
+          invoke<Settings>("get_settings"),
+          invoke<MicDeviceInfo[]>("list_mics"),
+          invoke<boolean>("zen_available"),
+        ]);
+        setSettings(cfg);
+        setFps(cfg.video_fps === 15 ? 15 : 30);
+        setShowCursor(cfg.show_cursor);
+        setMics(micList);
+        setZenAvailable(hasZen);
+      } catch (err) {
+        setBanner(String(err));
+      }
+      await refreshWindows();
+    })();
+  }, [refreshWindows]);
+
+  useEffect(() => {
+    const unlistenMeters = listen<MetersPayload>("meters", (event) => {
+      const p = event.payload;
+      setMeters(p);
+
+      if (p.recording && !p.paused) {
+        if (p.window_peak_db >= -60) {
+          lastWindowSoundRef.current = Date.now();
+          setSilentWarning(false);
+        } else if (Date.now() - lastWindowSoundRef.current > 10_000) {
+          setSilentWarning(true);
+        }
+      } else {
+        lastWindowSoundRef.current = Date.now();
+        setSilentWarning(false);
+      }
+    });
+
+    const unlistenWarning = listen<string>("warning", (event) => {
+      setBanner(event.payload);
+    });
+
+    return () => {
+      unlistenMeters.then((fn) => fn());
+      unlistenWarning.then((fn) => fn());
+    };
+  }, []);
+
+  useEffect(() => {
+    if (meters.recording) return;
+    const id = window.setInterval(() => {
+      refreshWindows();
+    }, 3000);
+    return () => window.clearInterval(id);
+  }, [meters.recording, refreshWindows]);
+
+  async function handleSelectWindow(hwnd: number) {
+    setBanner(null);
+    setSelectedHwnd(hwnd);
+    try {
+      await invoke("select_target", { hwnd });
+    } catch (err) {
+      setBanner(String(err));
+    }
+  }
+
+  async function handleLaunchZen() {
+    setBanner(null);
+    try {
+      await invoke("launch_zen_isolated", { url: null });
+      window.setTimeout(() => {
+        refreshWindows();
+      }, 1500);
+    } catch (err) {
+      setBanner(String(err));
+    }
+  }
+
+  async function handleGainChange(source: "window" | "mic", value: number) {
+    setSettings((prev) =>
+      prev
+        ? {
+            ...prev,
+            window_gain: source === "window" ? value : prev.window_gain,
+            mic_gain: source === "mic" ? value : prev.mic_gain,
+          }
+        : prev
+    );
+    try {
+      await invoke("set_gain", { source, value });
+    } catch (err) {
+      setBanner(String(err));
+    }
+  }
+
+  async function handleMuteToggle(source: "window" | "mic") {
+    if (!settings) return;
+    const nextMuted = source === "window" ? !settings.window_muted : !settings.mic_muted;
+    setSettings({
+      ...settings,
+      window_muted: source === "window" ? nextMuted : settings.window_muted,
+      mic_muted: source === "mic" ? nextMuted : settings.mic_muted,
+    });
+    try {
+      await invoke("set_mute", { source, muted: nextMuted });
+    } catch (err) {
+      setBanner(String(err));
+    }
+  }
+
+  async function handleMicDeviceChange(micId: string | null) {
+    if (!settings) return;
+    const next: Settings = { ...settings, mic_device_id: micId };
+    try {
+      const saved = await invoke<Settings>("save_settings", { newSettings: next });
+      setSettings(saved);
+    } catch (err) {
+      setBanner(String(err));
+    }
+  }
+
+  async function handlePickFolder() {
+    try {
+      const updated = await invoke<Settings | null>("pick_save_folder");
+      if (updated) setSettings(updated);
+    } catch (err) {
+      setBanner(String(err));
+    }
+  }
+
+  async function handleResetFolder() {
+    try {
+      const updated = await invoke<Settings>("reset_save_folder");
+      setSettings(updated);
+    } catch (err) {
+      setBanner(String(err));
+    }
+  }
+
+  async function handleSaveSettings(next: Settings) {
+    try {
+      const saved = await invoke<Settings>("save_settings", { newSettings: next });
+      setSettings(saved);
+      setFps(saved.video_fps === 15 ? 15 : 30);
+      setShowCursor(saved.show_cursor);
+    } catch (err) {
+      setBanner(String(err));
+    }
+  }
+
+  async function handleStart() {
+    setBanner(null);
+    setBusy(true);
+    setLastResult(null);
+    lastWindowSoundRef.current = Date.now();
+    setSilentWarning(false);
+    try {
+      await invoke("start_recording", { mode, fps, cursor: showCursor });
+      setMeters((m) => ({ ...m, recording: true, paused: false, elapsed_ms: 0 }));
+    } catch (err) {
+      setBanner(String(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handlePauseResume() {
+    setBusy(true);
+    try {
+      if (meters.paused) {
+        await invoke("resume_recording");
+        lastWindowSoundRef.current = Date.now();
+        setMeters((m) => ({ ...m, paused: false }));
+      } else {
+        await invoke("pause_recording");
+        setMeters((m) => ({ ...m, paused: true }));
+      }
+    } catch (err) {
+      setBanner(String(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleStop() {
+    setBusy(true);
+    try {
+      const res = await invoke<RecordingResult>("stop_recording");
+      setMeters((m) => ({ ...m, recording: false, paused: false }));
+      setLastResult(res);
+      setSilentWarning(false);
+    } catch (err) {
+      setBanner(String(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleOpenFile(path: string) {
+    try {
+      await invoke("open_in_explorer", { path });
+    } catch (err) {
+      setBanner(String(err));
+    }
   }
 
   return (
-    <main className="container">
-      <h1>Welcome to Tauri + React</h1>
+    <main className="mx-auto flex min-h-screen max-w-[480px] flex-col gap-3 bg-[#09090B] p-4 text-[#F4F4F5]">
+      <div className="flex flex-1 flex-col gap-3">
+        <header className="flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <img src={logoUrl} alt="MeetRec" className="h-6 w-6" />
+            <h1 className="text-base font-semibold tracking-tight text-[#F4F4F5]">MeetRec</h1>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowSettings(true)}
+            aria-label="Buka Pengaturan"
+            title="Pengaturan"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#27272A] bg-[#121216] text-[#A1A1AA] transition-colors hover:border-[#3F3F46] hover:text-[#F4F4F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F43F5E]"
+          >
+            <SettingsIcon className="h-4 w-4" strokeWidth={2} />
+          </button>
+        </header>
 
-      <div className="row">
-        <a href="https://vite.dev" target="_blank">
-          <img src="/vite.svg" className="logo vite" alt="Vite logo" />
-        </a>
-        <a href="https://tauri.app" target="_blank">
-          <img src="/tauri.svg" className="logo tauri" alt="Tauri logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
-      </div>
-      <p>Click on the Tauri, Vite, and React logos to learn more.</p>
+        {banner && (
+          <div className="flex items-start justify-between gap-2 rounded-xl border border-[#F43F5E]/40 bg-[#F43F5E]/10 px-3 py-2 text-xs text-[#F4F4F5]">
+            <span className="leading-snug">{banner}</span>
+            <button
+              type="button"
+              onClick={() => setBanner(null)}
+              aria-label="Tutup pesan"
+              className="shrink-0 text-[#A1A1AA] hover:text-[#F4F4F5]"
+            >
+              <X className="h-3.5 w-3.5" strokeWidth={2} />
+            </button>
+          </div>
+        )}
 
-      <form
-        className="row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          greet();
-        }}
-      >
-        <input
-          id="greet-input"
-          onChange={(e) => setName(e.currentTarget.value)}
-          placeholder="Enter a name..."
+        <ModeSwitcher
+          mode={mode}
+          fps={fps}
+          showCursor={showCursor}
+          disabled={meters.recording}
+          onModeChange={setMode}
+          onFpsChange={setFps}
+          onCursorChange={setShowCursor}
         />
-        <button type="submit">Greet</button>
-      </form>
-      <p>{greetMsg}</p>
+
+        <WindowPicker
+          windows={windows}
+          selectedHwnd={selectedHwnd}
+          zenAvailable={zenAvailable}
+          disabled={meters.recording}
+          loading={loadingWindows}
+          onSelect={handleSelectWindow}
+          onRefresh={refreshWindows}
+          onLaunchZen={handleLaunchZen}
+        />
+
+        <div className="space-y-2.5">
+          <AudioMeterCard
+            title="Window Audio"
+            kind="window"
+            peakDb={meters.window_peak_db}
+            rmsDb={meters.window_rms_db}
+            gain={settings?.window_gain ?? 1.0}
+            muted={settings?.window_muted ?? false}
+            hasTarget={selectedHwnd !== null}
+            silentWarning={silentWarning}
+            onGainChange={(v) => handleGainChange("window", v)}
+            onMuteToggle={() => handleMuteToggle("window")}
+          />
+
+          <AudioMeterCard
+            title="Microphone"
+            kind="mic"
+            peakDb={meters.mic_peak_db}
+            rmsDb={meters.mic_rms_db}
+            gain={settings?.mic_gain ?? 1.0}
+            muted={settings?.mic_muted ?? false}
+            hasTarget={true}
+            mics={mics}
+            selectedMicId={settings?.mic_device_id ?? null}
+            disabledGain={meters.recording}
+            onGainChange={(v) => handleGainChange("mic", v)}
+            onMuteToggle={() => handleMuteToggle("mic")}
+            onMicDeviceChange={handleMicDeviceChange}
+          />
+        </div>
+      </div>
+
+      <RecordDock
+        saveDir={settings?.save_dir ?? "Downloads"}
+        hasTarget={selectedHwnd !== null}
+        recording={meters.recording}
+        paused={meters.paused}
+        elapsedMs={meters.elapsed_ms}
+        busy={busy}
+        lastResult={lastResult}
+        onPickFolder={handlePickFolder}
+        onStart={handleStart}
+        onPauseResume={handlePauseResume}
+        onStop={handleStop}
+        onOpenFile={handleOpenFile}
+      />
+
+      {showSettings && settings && (
+        <SettingsModal
+          settings={settings}
+          recording={meters.recording}
+          onClose={() => setShowSettings(false)}
+          onSave={handleSaveSettings}
+          onPickFolder={handlePickFolder}
+          onResetFolder={handleResetFolder}
+        />
+      )}
     </main>
   );
 }
