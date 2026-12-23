@@ -1,11 +1,15 @@
-import { CheckCircle2, Folder, FolderOpen } from "lucide-react";
+import { CheckCircle2, FolderOpen, Home, Settings as SettingsIcon, Square } from "lucide-react";
 import { RecordingResult } from "../types";
 
 interface RecordDockProps {
   saveDir: string;
+  hasTarget: boolean;
   recording: boolean;
+  paused: boolean;
+  busy: boolean;
   lastResult: RecordingResult | null;
-  onPickFolder: () => void;
+  onOpenSettings: () => void;
+  onStartOrStop: () => void;
   onOpenFile: (path: string) => void;
 }
 
@@ -22,7 +26,7 @@ function shortenPath(path: string): string {
   if (!path) return "Downloads";
   const parts = path.split(/[\\/]/).filter(Boolean);
   if (parts.length <= 2) return path;
-  return `…\\${parts[parts.length - 2]}\\${parts[parts.length - 1]}`;
+  return `${parts[parts.length - 2]}\\${parts[parts.length - 1]}`;
 }
 
 function fileBasename(path: string): string {
@@ -32,85 +36,101 @@ function fileBasename(path: string): string {
 
 export function RecordDock({
   saveDir,
+  hasTarget,
   recording,
+  paused,
+  busy,
   lastResult,
-  onPickFolder,
+  onOpenSettings,
+  onStartOrStop,
   onOpenFile,
 }: RecordDockProps) {
   const primaryFile = lastResult?.files[0] ?? null;
 
   return (
-    <section
-      aria-label="Last recording and output folder"
-      className="rounded-[24px] bg-[#2F2A50] p-4 shadow-[0_12px_28px_-12px_rgba(18,14,38,0.65)]"
-    >
-      {/* Top row: Last Recording receipt vibe */}
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 flex-1 items-center gap-2.5">
-          <span
-            className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl ${
-              primaryFile
-                ? "bg-[#F4C98E] text-[#2B2549]"
-                : "bg-[#3C3663] text-[#CFC8EC]"
-            }`}
-          >
-            <CheckCircle2 className="h-4 w-4" strokeWidth={2.2} />
-          </span>
-          <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#B7B0D6]">
-              Last Recording
-            </p>
-            <p className="truncate text-xs font-semibold text-[#F7F5FF]">
-              {primaryFile ? fileBasename(primaryFile) : "No recording yet"}
-            </p>
-            {primaryFile && lastResult && (
-              <p className="font-mono text-[11px] tabular-nums text-[#F4C98E]">
-                {formatDuration(lastResult.duration_ms)}
-                {lastResult.files.length > 1
-                  ? ` · +${lastResult.files.length - 1} separate tracks`
-                  : ""}
-              </p>
-            )}
-          </div>
-        </div>
-
-        {primaryFile && (
-          <button
-            type="button"
-            onClick={() => onOpenFile(primaryFile)}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#F4C98E] px-3 py-2 text-xs font-semibold text-[#2B2549] shadow-sm transition-colors hover:bg-[#F8D7A7] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-          >
-            <FolderOpen className="h-3.5 w-3.5" strokeWidth={2.2} />
-            Show
-          </button>
+    <div className="space-y-2.5">
+      {/* Compact fixed-height status strip (never shifts layout!) */}
+      <div className="mx-4 flex h-12 items-center justify-between gap-2 rounded-xl border border-[#DCE6D3] bg-[#FFFFFF] px-3 text-xs shadow-[0_2px_10px_-6px_rgba(38,60,28,0.16)]">
+        {primaryFile && !recording ? (
+          <>
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-[#5D8C3B]" strokeWidth={2.2} />
+              <div className="min-w-0">
+                <p className="truncate font-semibold text-[#1D241B]">
+                  {fileBasename(primaryFile)}
+                </p>
+                <p className="font-mono text-[10px] tabular-nums text-[#5D6B57]">
+                  Saved · {formatDuration(lastResult?.duration_ms ?? 0)}
+                  {lastResult && lastResult.files.length > 1
+                    ? ` (+${lastResult.files.length - 1} tracks)`
+                    : ""}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => onOpenFile(primaryFile)}
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#E6EFE0] px-2.5 py-1.5 text-[11px] font-semibold text-[#2B4B20] transition-colors hover:bg-[#D8E7CE]"
+            >
+              <FolderOpen className="h-3.5 w-3.5" strokeWidth={2} />
+              Show
+            </button>
+          </>
+        ) : (
+          <p className="truncate text-[11px] font-medium text-[#5D6B57]">
+            {recording
+              ? paused
+                ? "Recording paused — tap Resume to continue"
+                : "Recording in progress — saving locally"
+              : `Saves to: ${shortenPath(saveDir)}`}
+          </p>
         )}
       </div>
 
-      {/* Dashed receipt perforation */}
-      <div className="my-3 border-t border-dashed border-white/15" />
-
-      {/* Bottom row: Output folder selector */}
-      <div className="flex items-center justify-between gap-2">
+      {/* Floating white bottom dock (exact reference Screen 1 vibe) */}
+      <nav
+        aria-label="Quick navigation"
+        className="flex items-center justify-between gap-2 rounded-t-[26px] border-t border-[#E2EAD9] bg-white px-5 pb-3 pt-2.5 shadow-[0_-6px_24px_-12px_rgba(32,52,24,0.18)]"
+      >
         <button
           type="button"
-          disabled={recording}
-          onClick={onPickFolder}
-          title={`Output folder: ${saveDir}`}
-          className="inline-flex min-w-0 flex-1 items-center gap-2 rounded-xl bg-[#262144] px-3 py-2 text-left text-xs text-[#D8D3EE] transition-colors hover:bg-[#36305A] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F4C98E] disabled:opacity-50"
+          aria-current="page"
+          className="flex flex-col items-center gap-0.5 px-2 text-[#6F9E4A]"
         >
-          <Folder className="h-3.5 w-3.5 shrink-0 text-[#F4C98E]" strokeWidth={2} />
-          <span className="truncate font-medium">{shortenPath(saveDir)}</span>
+          <Home className="h-5 w-5" strokeWidth={2.2} />
+          <span className="text-[10px] font-semibold">Home</span>
         </button>
 
         <button
           type="button"
-          disabled={recording}
-          onClick={onPickFolder}
-          className="shrink-0 rounded-xl bg-[#3D3766] px-3 py-2 text-[11px] font-semibold text-[#F7F5FF] transition-colors hover:bg-[#494278] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F4C98E] disabled:opacity-50"
+          onClick={onOpenSettings}
+          className="flex flex-col items-center gap-0.5 px-2 text-[#33402E] transition-colors hover:text-[#6F9E4A]"
         >
-          Change
+          <SettingsIcon className="h-5 w-5" strokeWidth={2} />
+          <span className="text-[10px] font-semibold">Settings</span>
         </button>
-      </div>
-    </section>
+
+        <button
+          type="button"
+          disabled={(!hasTarget && !recording) || busy}
+          onClick={onStartOrStop}
+          aria-label={recording ? "Stop and save recording" : "Start recording"}
+          title={recording ? "Stop & Save" : "Start Recording"}
+          className={`inline-flex h-11 w-24 items-center justify-center rounded-full shadow-[0_6px_16px_-6px_rgba(59,95,42,0.55)] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B5F2A] disabled:cursor-not-allowed disabled:opacity-45 ${
+            recording
+              ? "bg-[#3B5F2A] text-white hover:bg-[#2E4B20]"
+              : "bg-[#6F9E4A] text-white hover:bg-[#5E8A3D]"
+          }`}
+        >
+          {recording ? (
+            <Square className="h-4 w-4 fill-current" strokeWidth={2} />
+          ) : (
+            <span className="inline-flex h-5 w-5 items-center justify-center rounded-full border-[2.2px] border-white">
+              <span className="h-2 w-2 rounded-full bg-white" />
+            </span>
+          )}
+        </button>
+      </nav>
+    </div>
   );
 }

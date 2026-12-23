@@ -1,6 +1,6 @@
 [package]
 name = "meetrec"
-version = "1.2.0"
+version = "1.3.0"
 description = "Clean desktop window audio and video recorder for Windows"
 authors = ["E6nola"]
 edition = "2024"
