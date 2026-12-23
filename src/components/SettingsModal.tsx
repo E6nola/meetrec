@@ -50,7 +50,7 @@ export function SettingsModal({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="MeetRec Settings"
+      aria-label=".Rec. Settings"
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#0A0A0C]/80 p-5"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();

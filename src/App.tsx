@@ -278,8 +278,8 @@ function App() {
             recording={meters.recording}
             paused={meters.paused}
           />
-          <h1 className="text-[13px] font-semibold uppercase tracking-[0.16em] text-[#E8E8EC]">
-            MeetRec
+          <h1 className="text-[13.5px] font-bold uppercase tracking-[0.16em] text-[#E8E8EC]">
+            .Rec.
           </h1>
         </div>
 
