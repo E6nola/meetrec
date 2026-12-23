@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { RotateCcw, X } from "lucide-react";
 import { Settings } from "../types";
 
 interface SettingsModalProps {
@@ -52,28 +51,32 @@ export function SettingsModal({
       role="dialog"
       aria-modal="true"
       aria-label="MeetRec Settings"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#1D241B]/45 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0A0A0C]/80 p-5"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-[356px] space-y-4 rounded-2xl border border-[#D4DFC9] bg-white p-4 shadow-[0_20px_50px_-12px_rgba(29,36,27,0.35)]">
-        <div className="flex items-center justify-between border-b border-[#EBF1E5] pb-2.5">
-          <h2 className="text-sm font-bold text-[#1D241B]">Settings</h2>
+      <div className="w-full max-w-[360px] border border-[#323238] bg-[#121214]">
+        <div className="flex items-center justify-between border-b border-[#26262B] px-4 py-3">
+          <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#E8E8EC]">
+            Settings
+          </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close settings"
-            className="rounded-lg bg-[#F1F5EC] p-1.5 text-[#4A5B43] transition-colors hover:bg-[#E2ECDA] hover:text-[#1D241B]"
+            className="text-[11px] uppercase tracking-[0.08em] text-[#8E8E96] hover:text-[#E8E8EC]"
           >
-            <X className="h-4 w-4" strokeWidth={2} />
+            Close
           </button>
         </div>
 
-        <div className="space-y-3 text-xs">
-          <div className="space-y-1.5">
-            <label className="block font-semibold text-[#1D241B]">Output folder</label>
-            <div className="rounded-xl border border-[#DCE6D3] bg-[#F6F9F3] px-3 py-2 font-mono text-[11px] break-all text-[#4A5B43]">
+        <div className="divide-y divide-[#26262B] text-[11px]">
+          <div className="space-y-2.5 p-4">
+            <span className="block text-[10.5px] uppercase tracking-[0.1em] text-[#8E8E96]">
+              Output Folder
+            </span>
+            <div className="border border-[#26262B] bg-[#161619] px-2.5 py-2 text-[10.5px] break-all text-[#B4B4BC]">
               {settings.save_dir}
             </div>
             <div className="flex items-center gap-2">
@@ -81,51 +84,52 @@ export function SettingsModal({
                 type="button"
                 disabled={recording}
                 onClick={onPickFolder}
-                className="rounded-lg bg-[#3B5F2A] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#2E4B20] disabled:opacity-50"
+                className="border border-[#383840] bg-[#1B1B1F] px-3 py-1.5 text-[10.5px] uppercase tracking-[0.08em] text-[#E8E8EC] hover:bg-[#25252B] disabled:opacity-40"
               >
-                Choose Folder
+                Choose
               </button>
               <button
                 type="button"
                 disabled={recording}
                 onClick={onResetFolder}
-                className="inline-flex items-center gap-1 rounded-lg bg-[#EDF3E7] px-2.5 py-1.5 text-xs font-semibold text-[#3B5F2A] transition-colors hover:bg-[#DFEAD5] disabled:opacity-50"
+                className="border border-[#26262B] px-3 py-1.5 text-[10.5px] uppercase tracking-[0.08em] text-[#8E8E96] hover:text-[#E8E8EC] disabled:opacity-40"
               >
-                <RotateCcw className="h-3 w-3" strokeWidth={2} />
                 Reset
               </button>
             </div>
           </div>
 
-          <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[#DCE6D3] bg-[#F6F9F3] p-3">
+          <label className="flex cursor-pointer items-start gap-3 p-4">
             <input
               type="checkbox"
               disabled={recording}
               checked={separateTracks}
               onChange={(e) => setSeparateTracks(e.target.checked)}
-              className="mt-0.5 h-4 w-4 rounded accent-[#3B5F2A]"
+              className="mt-0.5 h-3.5 w-3.5 accent-[#E8E8EC]"
             />
             <span className="space-y-0.5">
-              <span className="block font-semibold text-[#1D241B]">Save separate tracks</span>
-              <span className="block text-[11px] leading-snug text-[#5D6B57]">
-                Exports _window.m4a and _mic.m4a alongside the mixed file.
+              <span className="block text-[#E8E8EC]">Separate tracks</span>
+              <span className="block text-[10.5px] text-[#7A7A84]">
+                Also export _window.m4a and _mic.m4a
               </span>
             </span>
           </label>
 
-          <div className="space-y-2 rounded-xl border border-[#DCE6D3] bg-[#F6F9F3] p-3">
+          <div className="space-y-3 p-4">
             <div className="flex items-center justify-between">
-              <span className="font-semibold text-[#1D241B]">Default video FPS</span>
-              <div className="inline-flex rounded-lg bg-white p-0.5 ring-1 ring-[#DCE6D3]">
+              <span className="text-[10.5px] uppercase tracking-[0.1em] text-[#8E8E96]">
+                Default FPS
+              </span>
+              <div className="flex border border-[#26262B]">
                 {[15, 30].map((val) => (
                   <button
                     key={val}
                     type="button"
                     onClick={() => setVideoFps(val)}
-                    className={`rounded-md px-2.5 py-1 text-xs font-semibold tabular-nums transition-colors ${
+                    className={`px-3 py-1 text-[11px] tabular-nums transition-colors ${
                       videoFps === val
-                        ? "bg-[#3B5F2A] text-white"
-                        : "text-[#4A5B43] hover:text-[#1D241B]"
+                        ? "bg-[#E8E8EC] font-semibold text-[#121214]"
+                        : "text-[#8E8E96] hover:text-[#E8E8EC]"
                     }`}
                   >
                     {val}
@@ -134,23 +138,23 @@ export function SettingsModal({
               </div>
             </div>
 
-            <label className="flex cursor-pointer items-center gap-2 text-xs text-[#2E3A2A]">
+            <label className="flex cursor-pointer items-center gap-2.5 text-[#C8C8D0]">
               <input
                 type="checkbox"
                 checked={showCursor}
                 onChange={(e) => setShowCursor(e.target.checked)}
-                className="h-4 w-4 rounded accent-[#3B5F2A]"
+                className="h-3.5 w-3.5 accent-[#E8E8EC]"
               />
-              Show mouse cursor by default
+              Show cursor by default
             </label>
           </div>
         </div>
 
-        <div className="flex justify-end gap-2 border-t border-[#EBF1E5] pt-3">
+        <div className="flex justify-end gap-2 border-t border-[#26262B] px-4 py-3">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg bg-[#EDF3E7] px-3.5 py-1.5 text-xs font-semibold text-[#3B5F2A] transition-colors hover:bg-[#DFEAD5]"
+            className="border border-[#2E2E35] px-3.5 py-1.5 text-[11px] uppercase tracking-[0.08em] text-[#8E8E96] hover:text-[#E8E8EC]"
           >
             Cancel
           </button>
@@ -158,7 +162,7 @@ export function SettingsModal({
             type="button"
             disabled={saving}
             onClick={handleSave}
-            className="rounded-lg bg-[#3B5F2A] px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#2E4B20] disabled:opacity-50"
+            className="bg-[#E8E8EC] px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#121214] hover:bg-white disabled:opacity-45"
           >
             Save
           </button>

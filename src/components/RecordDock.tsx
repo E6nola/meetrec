@@ -1,4 +1,4 @@
-import { CheckCircle2, FolderOpen, Home, Settings as SettingsIcon, Square } from "lucide-react";
+import { Folder } from "lucide-react";
 import { RecordingResult } from "../types";
 
 interface RecordDockProps {
@@ -6,10 +6,13 @@ interface RecordDockProps {
   hasTarget: boolean;
   recording: boolean;
   paused: boolean;
+  elapsedMs: number;
   busy: boolean;
   lastResult: RecordingResult | null;
-  onOpenSettings: () => void;
-  onStartOrStop: () => void;
+  onPickFolder: () => void;
+  onStart: () => void;
+  onPauseResume: () => void;
+  onStop: () => void;
   onOpenFile: (path: string) => void;
 }
 
@@ -39,98 +42,96 @@ export function RecordDock({
   hasTarget,
   recording,
   paused,
+  elapsedMs,
   busy,
   lastResult,
-  onOpenSettings,
-  onStartOrStop,
+  onPickFolder,
+  onStart,
+  onPauseResume,
+  onStop,
   onOpenFile,
 }: RecordDockProps) {
   const primaryFile = lastResult?.files[0] ?? null;
 
   return (
-    <div className="space-y-2.5">
-      {/* Compact fixed-height status strip (never shifts layout!) */}
-      <div className="mx-4 flex h-12 items-center justify-between gap-2 rounded-xl border border-[#DCE6D3] bg-[#FFFFFF] px-3 text-xs shadow-[0_2px_10px_-6px_rgba(38,60,28,0.16)]">
-        {primaryFile && !recording ? (
+    <footer className="mt-auto border-t border-[#26262B] bg-[#121214]">
+      {primaryFile && !recording && (
+        <div className="flex items-center justify-between gap-2 border-b border-[#26262B] bg-[#17171B] px-5 py-2.5 text-[11px]">
+          <div className="min-w-0 flex-1">
+            <span className="block truncate text-[#E8E8EC]">{fileBasename(primaryFile)}</span>
+            <span className="text-[10px] uppercase tracking-[0.06em] text-[#7A7A84]">
+              Saved · {formatDuration(lastResult?.duration_ms ?? 0)}
+              {lastResult && lastResult.files.length > 1
+                ? ` · +${lastResult.files.length - 1} tracks`
+                : ""}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => onOpenFile(primaryFile)}
+            className="shrink-0 border border-[#323238] px-2.5 py-1 text-[10.5px] uppercase tracking-[0.08em] text-[#E8E8EC] hover:bg-[#232329]"
+          >
+            Show
+          </button>
+        </div>
+      )}
+
+      <div className="flex items-center justify-between gap-3 px-5 py-4">
+        {!recording ? (
           <>
-            <div className="flex min-w-0 flex-1 items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-[#5D8C3B]" strokeWidth={2.2} />
-              <div className="min-w-0">
-                <p className="truncate font-semibold text-[#1D241B]">
-                  {fileBasename(primaryFile)}
-                </p>
-                <p className="font-mono text-[10px] tabular-nums text-[#5D6B57]">
-                  Saved · {formatDuration(lastResult?.duration_ms ?? 0)}
-                  {lastResult && lastResult.files.length > 1
-                    ? ` (+${lastResult.files.length - 1} tracks)`
-                    : ""}
-                </p>
-              </div>
-            </div>
             <button
               type="button"
-              onClick={() => onOpenFile(primaryFile)}
-              className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#E6EFE0] px-2.5 py-1.5 text-[11px] font-semibold text-[#2B4B20] transition-colors hover:bg-[#D8E7CE]"
+              onClick={onPickFolder}
+              title={saveDir}
+              className="inline-flex min-w-0 items-center gap-2 text-[11.5px] text-[#8E8E96] transition-colors hover:text-[#E8E8EC] focus-visible:outline-1 focus-visible:outline-[#E8E8EC]"
             >
-              <FolderOpen className="h-3.5 w-3.5" strokeWidth={2} />
-              Show
+              <Folder className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
+              <span className="truncate">{shortenPath(saveDir)}</span>
+            </button>
+
+            <button
+              type="button"
+              disabled={!hasTarget || busy}
+              onClick={onStart}
+              className="inline-flex h-9 shrink-0 items-center gap-2.5 bg-[#E8E8EC] px-4 text-[11.5px] font-semibold uppercase tracking-[0.08em] text-[#121214] transition-colors hover:bg-white focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-[#E8E8EC] disabled:cursor-not-allowed disabled:opacity-35"
+            >
+              <span className="inline-flex h-2.5 w-2.5 items-center justify-center border-[1.5px] border-[#121214]">
+                <span className="h-1 w-1 bg-[#121214]" />
+              </span>
+              Record
             </button>
           </>
         ) : (
-          <p className="truncate text-[11px] font-medium text-[#5D6B57]">
-            {recording
-              ? paused
-                ? "Recording paused — tap Resume to continue"
-                : "Recording in progress — saving locally"
-              : `Saves to: ${shortenPath(saveDir)}`}
-          </p>
+          <>
+            <div className="inline-flex items-center gap-2.5 text-[12px] font-medium tabular-nums text-[#E8E8EC]">
+              <span
+                className={`h-2 w-2 bg-[#E8E8EC] ${paused ? "opacity-40" : "rec-pulse"}`}
+              />
+              {formatDuration(elapsedMs)}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={onPauseResume}
+                className="h-9 border border-[#34343C] px-3.5 text-[11px] uppercase tracking-[0.08em] text-[#E8E8EC] transition-colors hover:bg-[#1E1E24] focus-visible:outline-1 focus-visible:outline-[#E8E8EC]"
+              >
+                {paused ? "Resume" : "Pause"}
+              </button>
+
+              <button
+                type="button"
+                disabled={busy}
+                onClick={onStop}
+                className="h-9 bg-[#E8E8EC] px-4 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#121214] transition-colors hover:bg-white focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-[#E8E8EC]"
+              >
+                Stop
+              </button>
+            </div>
+          </>
         )}
       </div>
-
-      {/* Floating white bottom dock (exact reference Screen 1 vibe) */}
-      <nav
-        aria-label="Quick navigation"
-        className="flex items-center justify-between gap-2 rounded-t-[26px] border-t border-[#E2EAD9] bg-white px-5 pb-3 pt-2.5 shadow-[0_-6px_24px_-12px_rgba(32,52,24,0.18)]"
-      >
-        <button
-          type="button"
-          aria-current="page"
-          className="flex flex-col items-center gap-0.5 px-2 text-[#6F9E4A]"
-        >
-          <Home className="h-5 w-5" strokeWidth={2.2} />
-          <span className="text-[10px] font-semibold">Home</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={onOpenSettings}
-          className="flex flex-col items-center gap-0.5 px-2 text-[#33402E] transition-colors hover:text-[#6F9E4A]"
-        >
-          <SettingsIcon className="h-5 w-5" strokeWidth={2} />
-          <span className="text-[10px] font-semibold">Settings</span>
-        </button>
-
-        <button
-          type="button"
-          disabled={(!hasTarget && !recording) || busy}
-          onClick={onStartOrStop}
-          aria-label={recording ? "Stop and save recording" : "Start recording"}
-          title={recording ? "Stop & Save" : "Start Recording"}
-          className={`inline-flex h-11 w-24 items-center justify-center rounded-full shadow-[0_6px_16px_-6px_rgba(59,95,42,0.55)] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B5F2A] disabled:cursor-not-allowed disabled:opacity-45 ${
-            recording
-              ? "bg-[#3B5F2A] text-white hover:bg-[#2E4B20]"
-              : "bg-[#6F9E4A] text-white hover:bg-[#5E8A3D]"
-          }`}
-        >
-          {recording ? (
-            <Square className="h-4 w-4 fill-current" strokeWidth={2} />
-          ) : (
-            <span className="inline-flex h-5 w-5 items-center justify-center rounded-full border-[2.2px] border-white">
-              <span className="h-2 w-2 rounded-full bg-white" />
-            </span>
-          )}
-        </button>
-      </nav>
-    </div>
+    </footer>
   );
 }

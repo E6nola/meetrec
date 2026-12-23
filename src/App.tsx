@@ -1,19 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import {
-  ExternalLink,
-  Folder,
-  Globe,
-  Mic,
-  Settings as SettingsIcon,
-  Video,
-  X,
-} from "lucide-react";
 
 import "./App.css";
 import { AudioMeterCard } from "./components/AudioMeterCard";
-import { HeroRecorderCard } from "./components/HeroRecorderCard";
 import { MeetRecLogo } from "./components/MeetRecLogo";
 import { RecordDock } from "./components/RecordDock";
 import { SettingsModal } from "./components/SettingsModal";
@@ -53,14 +43,12 @@ function App() {
   const [lastResult, setLastResult] = useState<RecordingResult | null>(null);
 
   const [showSettings, setShowSettings] = useState(false);
-  const [browserMenuOpen, setBrowserMenuOpen] = useState(false);
   const [loadingWindows, setLoadingWindows] = useState(false);
   const [busy, setBusy] = useState(false);
   const [banner, setBanner] = useState<string | null>(null);
   const [silentWarning, setSilentWarning] = useState(false);
 
   const lastWindowSoundRef = useRef<number>(Date.now());
-  const browserMenuRef = useRef<HTMLDivElement>(null);
 
   const refreshWindows = useCallback(async () => {
     setLoadingWindows(true);
@@ -130,24 +118,6 @@ function App() {
     return () => window.clearInterval(id);
   }, [meters.recording, refreshWindows]);
 
-  useEffect(() => {
-    if (!browserMenuOpen) return;
-    function handleOutside(e: MouseEvent) {
-      if (browserMenuRef.current && !browserMenuRef.current.contains(e.target as Node)) {
-        setBrowserMenuOpen(false);
-      }
-    }
-    function handleEsc(e: KeyboardEvent) {
-      if (e.key === "Escape") setBrowserMenuOpen(false);
-    }
-    document.addEventListener("mousedown", handleOutside);
-    document.addEventListener("keydown", handleEsc);
-    return () => {
-      document.removeEventListener("mousedown", handleOutside);
-      document.removeEventListener("keydown", handleEsc);
-    };
-  }, [browserMenuOpen]);
-
   async function handleSelectWindow(hwnd: number) {
     setBanner(null);
     setSelectedHwnd(hwnd);
@@ -160,7 +130,6 @@ function App() {
 
   async function handleLaunchBrowser(browserId: string) {
     setBanner(null);
-    setBrowserMenuOpen(false);
     try {
       await invoke("launch_browser_isolated", { browserId, url: null });
       window.setTimeout(() => {
@@ -291,14 +260,6 @@ function App() {
     }
   }
 
-  function handleStartOrStop() {
-    if (meters.recording) {
-      void handleStop();
-    } else if (selectedHwnd !== null) {
-      void handleStart();
-    }
-  }
-
   async function handleOpenFile(path: string) {
     try {
       await invoke("open_in_explorer", { path });
@@ -308,224 +269,161 @@ function App() {
   }
 
   return (
-    <main className="flex h-screen w-screen flex-col justify-between overflow-hidden bg-[#F6F8F3] text-[#1D241B]">
-      {/* Top soft Sage header band + Target Window dropdown */}
-      <div className="space-y-3 rounded-b-[26px] bg-[#E8F0E0] px-4 pb-4 pt-4">
-        <header className="flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <MeetRecLogo
-              className="h-8 w-8"
-              recording={meters.recording}
-              paused={meters.paused}
-            />
-            <div>
-              <h1 className="text-lg font-bold leading-none tracking-tight text-[#1D241B]">
-                MeetRec
-              </h1>
-              <p className="mt-1 text-[11px] font-medium leading-none text-[#4F6148]">
-                Simple window &amp; audio recorder
-              </p>
-            </div>
-          </div>
+    <main className="flex h-screen w-screen flex-col overflow-hidden bg-[#121214] text-[#E8E8EC]">
+      {/* Header */}
+      <header className="flex items-center justify-between px-5 pb-3 pt-5">
+        <div className="flex items-center gap-2.5">
+          <MeetRecLogo
+            className="h-5 w-5"
+            recording={meters.recording}
+            paused={meters.paused}
+          />
+          <h1 className="text-[13px] font-semibold uppercase tracking-[0.16em] text-[#E8E8EC]">
+            MeetRec
+          </h1>
+        </div>
 
-          <button
-            type="button"
-            onClick={() => setShowSettings(true)}
-            aria-label="Open settings"
-            title="Settings"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/80 text-[#2E3A2A] shadow-xs transition-colors hover:bg-white hover:text-[#3B5F2A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6F9E4A]"
-          >
-            <SettingsIcon className="h-4 w-4" strokeWidth={2.1} />
-          </button>
-        </header>
+        <button
+          type="button"
+          onClick={() => setShowSettings(true)}
+          aria-label="Open settings"
+          className="text-[11px] uppercase tracking-[0.1em] text-[#8E8E96] transition-colors hover:text-[#E8E8EC] focus-visible:outline-1 focus-visible:outline-[#E8E8EC]"
+        >
+          Settings
+        </button>
+      </header>
 
-        <WindowPicker
-          windows={windows}
-          selectedHwnd={selectedHwnd}
+      {/* Flat underline mode tabs */}
+      <nav
+        role="tablist"
+        aria-label="Recording mode"
+        className="flex items-center gap-5 border-b border-[#26262B] px-5"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === "audio"}
           disabled={meters.recording}
-          loading={loadingWindows}
-          onSelect={handleSelectWindow}
-          onRefresh={refreshWindows}
-        />
-      </div>
+          onClick={() => setMode("audio")}
+          className={`-mb-px border-b-2 pb-2.5 pt-2 text-[11.5px] uppercase tracking-[0.08em] transition-colors disabled:opacity-50 ${
+            mode === "audio"
+              ? "border-[#E8E8EC] text-[#E8E8EC]"
+              : "border-transparent text-[#63636B] hover:text-[#9E9EA8]"
+          }`}
+        >
+          Audio
+        </button>
 
-      {/* Main fixed body */}
-      <div className="flex flex-1 flex-col justify-between gap-3 px-4 py-3">
-        {banner && (
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-[#F2C6C6] bg-[#FDECEC] px-3 py-2 text-[11px] font-medium text-[#8C2626]">
-            <span className="truncate">{banner}</span>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === "video"}
+          disabled={meters.recording}
+          onClick={() => setMode("video")}
+          className={`-mb-px border-b-2 pb-2.5 pt-2 text-[11.5px] uppercase tracking-[0.08em] transition-colors disabled:opacity-50 ${
+            mode === "video"
+              ? "border-[#E8E8EC] text-[#E8E8EC]"
+              : "border-transparent text-[#63636B] hover:text-[#9E9EA8]"
+          }`}
+        >
+          Audio + Video
+        </button>
+
+        {mode === "video" && (
+          <div className="ml-auto flex items-center gap-3 pb-0.5 text-[10.5px] uppercase tracking-[0.06em] text-[#8E8E96]">
             <button
               type="button"
-              onClick={() => setBanner(null)}
-              aria-label="Dismiss message"
-              className="shrink-0 rounded p-0.5 hover:bg-[#F7D7D7]"
+              disabled={meters.recording}
+              onClick={() => setFps((f) => (f === 30 ? 15 : 30))}
+              className="tabular-nums hover:text-[#E8E8EC] disabled:opacity-50"
+              title="Toggle frame rate"
             >
-              <X className="h-3.5 w-3.5" strokeWidth={2} />
+              {fps}fps
+            </button>
+            <button
+              type="button"
+              disabled={meters.recording}
+              onClick={() => setShowCursor((c) => !c)}
+              className="hover:text-[#E8E8EC] disabled:opacity-50"
+              title="Toggle cursor capture"
+            >
+              {showCursor ? "Cursor:ON" : "Cursor:OFF"}
             </button>
           </div>
         )}
+      </nav>
 
-        {/* 2 side-by-side level cards (exact reference Screen 1!) */}
-        <section aria-label="Audio meters" className="grid grid-cols-2 gap-3">
-          <AudioMeterCard
-            title="Window Audio"
-            kind="window"
-            peakDb={meters.window_peak_db}
-            rmsDb={meters.window_rms_db}
-            gain={settings?.window_gain ?? 1.0}
-            muted={settings?.window_muted ?? false}
-            hasTarget={selectedHwnd !== null}
-            silentWarning={silentWarning}
-            onGainChange={(v) => handleGainChange("window", v)}
-            onMuteToggle={() => handleMuteToggle("window")}
-          />
-
-          <AudioMeterCard
-            title="Microphone"
-            kind="mic"
-            peakDb={meters.mic_peak_db}
-            rmsDb={meters.mic_rms_db}
-            gain={settings?.mic_gain ?? 1.0}
-            muted={settings?.mic_muted ?? false}
-            hasTarget={true}
-            mics={mics}
-            selectedMicId={settings?.mic_device_id ?? null}
-            disabledGain={meters.recording}
-            onGainChange={(v) => handleGainChange("mic", v)}
-            onMuteToggle={() => handleMuteToggle("mic")}
-            onMicDeviceChange={handleMicDeviceChange}
-          />
-        </section>
-
-        {/* 4 pastel sage quick-action tiles (Audio, Video, Isolated, Folder) */}
-        <section aria-label="Quick actions" className="grid grid-cols-4 gap-2.5">
+      {banner && (
+        <div className="flex items-center justify-between gap-2 border-b border-[#3A3A42] bg-[#1C1C21] px-5 py-2 text-[11px] text-[#E8E8EC]">
+          <span className="truncate">{banner}</span>
           <button
             type="button"
-            disabled={meters.recording}
-            onClick={() => setMode("audio")}
-            aria-pressed={mode === "audio"}
-            className="flex flex-col items-center gap-1.5 disabled:opacity-55"
+            onClick={() => setBanner(null)}
+            aria-label="Dismiss message"
+            className="shrink-0 uppercase tracking-[0.08em] text-[#8E8E96] hover:text-[#E8E8EC]"
           >
-            <span
-              className={`inline-flex h-12 w-12 items-center justify-center rounded-2xl transition-all ${
-                mode === "audio"
-                  ? "bg-[#3B5F2A] text-white shadow-[0_6px_14px_-6px_rgba(43,75,32,0.6)]"
-                  : "bg-[#E6EFE0] text-[#3B5F2A] hover:bg-[#D8E7CE]"
-              }`}
-            >
-              <Mic className="h-5 w-5" strokeWidth={2.1} />
-            </span>
-            <span className="text-[11px] font-semibold text-[#2E3A2A]">Audio</span>
+            x
           </button>
+        </div>
+      )}
 
-          <button
-            type="button"
-            disabled={meters.recording}
-            onClick={() => setMode("video")}
-            aria-pressed={mode === "video"}
-            className="flex flex-col items-center gap-1.5 disabled:opacity-55"
-          >
-            <span
-              className={`inline-flex h-12 w-12 items-center justify-center rounded-2xl transition-all ${
-                mode === "video"
-                  ? "bg-[#3B5F2A] text-white shadow-[0_6px_14px_-6px_rgba(43,75,32,0.6)]"
-                  : "bg-[#E6EFE0] text-[#3B5F2A] hover:bg-[#D8E7CE]"
-              }`}
-            >
-              <Video className="h-5 w-5" strokeWidth={2.1} />
-            </span>
-            <span className="text-[11px] font-semibold text-[#2E3A2A]">Video</span>
-          </button>
+      {/* Target Window flat list */}
+      <WindowPicker
+        windows={windows}
+        browsers={browsers}
+        selectedHwnd={selectedHwnd}
+        disabled={meters.recording}
+        loading={loadingWindows}
+        onSelect={handleSelectWindow}
+        onRefresh={refreshWindows}
+        onLaunchBrowser={handleLaunchBrowser}
+      />
 
-          <div className="relative flex flex-col items-center gap-1.5" ref={browserMenuRef}>
-            <button
-              type="button"
-              disabled={meters.recording || browsers.length === 0}
-              onClick={() => setBrowserMenuOpen((o) => !o)}
-              aria-expanded={browserMenuOpen}
-              aria-haspopup="menu"
-              title="Open an isolated browser window"
-              className="flex flex-col items-center gap-1.5 disabled:opacity-50"
-            >
-              <span
-                className={`inline-flex h-12 w-12 items-center justify-center rounded-2xl transition-all ${
-                  browserMenuOpen
-                    ? "bg-[#6F9E4A] text-white"
-                    : "bg-[#E6EFE0] text-[#3B5F2A] hover:bg-[#D8E7CE]"
-                }`}
-              >
-                <Globe className="h-5 w-5" strokeWidth={2.1} />
-              </span>
-              <span className="text-[11px] font-semibold text-[#2E3A2A]">Isolated</span>
-            </button>
-
-            {browserMenuOpen && (
-              <div
-                role="menu"
-                className="absolute bottom-full right-0 z-40 mb-2 w-48 overflow-hidden rounded-2xl border border-[#D4DFC9] bg-white p-1.5 shadow-[0_14px_30px_-8px_rgba(32,52,24,0.28)]"
-              >
-                <p className="px-2 py-1 text-[10px] font-semibold text-[#5D6B57]">
-                  Launch isolated browser
-                </p>
-                <div className="my-1 h-px bg-[#EBF1E5]" />
-                {browsers.map((b) => (
-                  <button
-                    key={b.id}
-                    type="button"
-                    role="menuitem"
-                    onClick={() => handleLaunchBrowser(b.id)}
-                    className="flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-medium text-[#1D241B] transition-colors hover:bg-[#EDF3E7]"
-                  >
-                    <span className="truncate">{b.name}</span>
-                    <ExternalLink className="h-3 w-3 shrink-0 text-[#5D8C3B]" strokeWidth={2} />
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          <button
-            type="button"
-            disabled={meters.recording}
-            onClick={handlePickFolder}
-            title={`Output folder: ${settings?.save_dir ?? "Downloads"}`}
-            className="flex flex-col items-center gap-1.5 disabled:opacity-55"
-          >
-            <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#E6EFE0] text-[#3B5F2A] transition-colors hover:bg-[#D8E7CE]">
-              <Folder className="h-5 w-5" strokeWidth={2.1} />
-            </span>
-            <span className="text-[11px] font-semibold text-[#2E3A2A]">Folder</span>
-          </button>
-        </section>
-
-        {/* Deep Forest Green Gradient Banner */}
-        <HeroRecorderCard
-          mode={mode}
-          fps={fps}
-          showCursor={showCursor}
+      {/* Flat 2-channel mixer */}
+      <section aria-label="Audio mixer" className="divide-y divide-[#26262B] px-5">
+        <AudioMeterCard
+          title="Window Audio"
+          kind="window"
+          peakDb={meters.window_peak_db}
+          rmsDb={meters.window_rms_db}
+          gain={settings?.window_gain ?? 1.0}
+          muted={settings?.window_muted ?? false}
           hasTarget={selectedHwnd !== null}
-          recording={meters.recording}
-          paused={meters.paused}
-          elapsedMs={meters.elapsed_ms}
-          busy={busy}
-          onFpsChange={setFps}
-          onCursorChange={setShowCursor}
-          onStart={handleStart}
-          onPauseResume={handlePauseResume}
-          onStop={handleStop}
+          silentWarning={silentWarning}
+          onGainChange={(v) => handleGainChange("window", v)}
+          onMuteToggle={() => handleMuteToggle("window")}
         />
-      </div>
 
-      {/* Compact fixed status strip + floating white bottom dock */}
+        <AudioMeterCard
+          title="Microphone"
+          kind="mic"
+          peakDb={meters.mic_peak_db}
+          rmsDb={meters.mic_rms_db}
+          gain={settings?.mic_gain ?? 1.0}
+          muted={settings?.mic_muted ?? false}
+          hasTarget={true}
+          mics={mics}
+          selectedMicId={settings?.mic_device_id ?? null}
+          disabledGain={meters.recording}
+          onGainChange={(v) => handleGainChange("mic", v)}
+          onMuteToggle={() => handleMuteToggle("mic")}
+          onMicDeviceChange={handleMicDeviceChange}
+        />
+      </section>
+
+      {/* Flat bottom action bar */}
       <RecordDock
         saveDir={settings?.save_dir ?? "Downloads"}
         hasTarget={selectedHwnd !== null}
         recording={meters.recording}
         paused={meters.paused}
+        elapsedMs={meters.elapsed_ms}
         busy={busy}
         lastResult={lastResult}
-        onOpenSettings={() => setShowSettings(true)}
-        onStartOrStop={handleStartOrStop}
+        onPickFolder={handlePickFolder}
+        onStart={handleStart}
+        onPauseResume={handlePauseResume}
+        onStop={handleStop}
         onOpenFile={handleOpenFile}
       />
 

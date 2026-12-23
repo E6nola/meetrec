@@ -42,71 +42,78 @@ export function AudioMeterCard({
   const inactive = muted || (kind === "window" && !hasTarget);
   const pct = inactive ? 0 : dbToPercent(peakDb);
   const rmsPct = inactive ? 0 : dbToPercent(rmsDb);
-  const isHot = pct > 90;
 
   const sliderPct = Math.round((gain / 1.5) * 100);
   const sliderTrack = `linear-gradient(to right, ${
-    muted ? "#B8C2B0" : "#6F9E4A"
-  } ${sliderPct}%, #E3ECDA ${sliderPct}%)`;
+    muted ? "#42424A" : "#8E8E96"
+  } ${sliderPct}%, #2C2C32 ${sliderPct}%)`;
 
-  const barColor = isHot ? "#D97706" : kind === "window" ? "#6F9E4A" : "#3B5F2A";
   const Icon = kind === "mic" ? (muted ? MicOff : Mic) : muted ? VolumeX : Volume2;
 
   return (
-    <div className="flex flex-col justify-between gap-2.5 rounded-2xl border border-[#DCE6D3] bg-white p-3.5 shadow-[0_6px_18px_-10px_rgba(38,60,28,0.18)]">
-      {/* Top row: label + circular sage icon chip (click to mute) */}
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <div
-            className={`font-mono text-2xl font-bold leading-none tabular-nums ${
-              muted
-                ? "text-[#9AA594]"
-                : isHot
-                  ? "text-[#B45309]"
-                  : "text-[#6F9E4A]"
-            }`}
-          >
-            {kind === "window" && !hasTarget
-              ? "—"
-              : muted
-                ? "Off"
-                : `${Math.round(peakDb)}`}
-            {!muted && hasTarget && (
-              <span className="ml-0.5 text-[11px] font-semibold text-[#64735D]">dB</span>
-            )}
-          </div>
-          <p className="mt-1 truncate text-xs font-semibold text-[#1D241B]">{title}</p>
-        </div>
-
+    <div className="space-y-3 py-4">
+      <div className="flex items-center justify-between gap-2">
         <button
           type="button"
           onClick={onMuteToggle}
           aria-label={muted ? `Unmute ${title}` : `Mute ${title}`}
-          title={muted ? `Unmute ${title}` : `Mute ${title}`}
-          className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6F9E4A] ${
-            muted
-              ? "bg-[#FDECEC] text-[#C93B3B]"
-              : "bg-[#E6EFE0] text-[#3B5F2A] hover:bg-[#D8E7CE]"
+          className={`inline-flex items-center gap-2.5 text-[11.5px] uppercase tracking-[0.1em] transition-colors focus-visible:outline-1 focus-visible:outline-[#E8E8EC] ${
+            muted ? "text-[#63636B]" : "text-[#E8E8EC] hover:text-white"
           }`}
         >
-          <Icon className="h-4 w-4" strokeWidth={2.1} />
+          <Icon className="h-3.5 w-3.5" strokeWidth={1.75} />
+          <span>{title}</span>
         </button>
+
+        <span
+          className={`text-[11px] tabular-nums ${
+            muted ? "text-[#63636B]" : "text-[#8E8E96]"
+          }`}
+        >
+          {kind === "window" && !hasTarget
+            ? "NO TARGET"
+            : muted
+              ? "MUTED"
+              : `${Math.round(peakDb)} DB`}
+        </span>
       </div>
 
-      {/* Subtle thin level meter */}
-      <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-[#EDF3E7]">
+      {kind === "mic" && mics && onMicDeviceChange && (
+        <select
+          aria-label="Microphone device"
+          disabled={disabledGain}
+          value={selectedMicId ?? ""}
+          onChange={(e) => onMicDeviceChange(e.target.value || null)}
+          className="w-full border-0 border-b border-[#26262B] bg-[#121214] pb-1.5 text-[11px] text-[#9E9EA8] focus:border-[#E8E8EC] focus:outline-none disabled:opacity-45"
+        >
+          <option value="" className="bg-[#161619] text-[#E8E8EC]">
+            Default system microphone
+          </option>
+          {mics.map((m) => (
+            <option key={m.id} value={m.id} className="bg-[#161619] text-[#E8E8EC]">
+              {m.name} {m.is_default ? "(default)" : ""}
+            </option>
+          ))}
+        </select>
+      )}
+
+      {/* Flat 2D 3px level meter */}
+      <div className="relative h-[3px] w-full bg-[#242429]">
         <div
-          className="h-full rounded-full transition-[width] duration-75 ease-out"
-          style={{ width: `${pct}%`, backgroundColor: barColor }}
+          className="h-full bg-[#D8D8DE] transition-[width] duration-75 ease-linear"
+          style={{ width: `${pct}%` }}
         />
         <div
-          className="absolute inset-y-0 left-0 rounded-full bg-white/35 transition-[width] duration-100 ease-out"
+          className="absolute inset-y-0 left-0 bg-white/25 transition-[width] duration-100 ease-linear"
           style={{ width: `${rmsPct}%` }}
         />
       </div>
 
-      {/* Compact gain slider */}
-      <div className="flex items-center gap-2">
+      {/* Minimal hairline gain slider */}
+      <div className="flex items-center gap-3">
+        <span className="text-[10.5px] uppercase tracking-[0.08em] text-[#63636B]">
+          Gain
+        </span>
         <input
           type="range"
           min={0}
@@ -116,37 +123,17 @@ export function AudioMeterCard({
           disabled={disabledGain}
           aria-label={`${title} gain`}
           onChange={(e) => onGainChange(parseFloat(e.target.value))}
-          className="sage-slider flex-1"
+          className="flat-slider flex-1"
           style={{ background: sliderTrack }}
         />
-        <span className="w-8 text-right font-mono text-[10px] font-semibold tabular-nums text-[#4E5F47]">
+        <span className="w-9 text-right text-[11px] tabular-nums text-[#9E9EA8]">
           {Math.round(gain * 100)}%
         </span>
       </div>
 
-      {/* Compact mic selector (or silent warning on window card) */}
-      {kind === "mic" && mics && onMicDeviceChange ? (
-        <select
-          aria-label="Microphone device"
-          disabled={disabledGain}
-          value={selectedMicId ?? ""}
-          onChange={(e) => onMicDeviceChange(e.target.value || null)}
-          className="w-full truncate rounded-lg border border-[#DCE6D3] bg-[#F7FAF4] px-2 py-1 text-[10px] font-medium text-[#354430] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6F9E4A] disabled:opacity-55"
-        >
-          <option value="">Default Mic</option>
-          {mics.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.name}
-            </option>
-          ))}
-        </select>
-      ) : (
-        <p className="truncate text-[10px] font-medium text-[#6C7B65]">
-          {silentWarning
-            ? "No audio detected — check source"
-            : hasTarget
-              ? "Monitoring live"
-              : "Pick a window above"}
+      {silentWarning && (
+        <p className="border-l-2 border-[#63636B] pl-2.5 text-[10.5px] text-[#8E8E96]">
+          No audio detected from window. Check source.
         </p>
       )}
     </div>
