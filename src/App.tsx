@@ -5,8 +5,8 @@ import { Settings as SettingsIcon, X } from "lucide-react";
 
 import "./App.css";
 import { AudioMeterCard } from "./components/AudioMeterCard";
+import { HeroRecorderCard } from "./components/HeroRecorderCard";
 import { MeetRecLogo } from "./components/MeetRecLogo";
-import { ModeSwitcher } from "./components/ModeSwitcher";
 import { RecordDock } from "./components/RecordDock";
 import { SettingsModal } from "./components/SettingsModal";
 import { WindowPicker } from "./components/WindowPicker";
@@ -270,133 +270,124 @@ function App() {
     }
   }
 
-  const statusLabel = meters.recording
-    ? meters.paused
-      ? "Paused"
-      : "Recording"
-    : "Ready";
-
-  const statusDotClass = meters.recording
-    ? meters.paused
-      ? "bg-amber-400"
-      : "rec-dot-pulse bg-[#F43F5E]"
-    : "bg-[#2DD4BF]";
+  const selectedWindow = windows.find((w) => w.hwnd === selectedHwnd) ?? null;
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-[520px] flex-col gap-3.5 p-4 text-[#F4F4F5]">
-      <div className="flex flex-1 flex-col gap-3.5">
-        <header className="flex items-center justify-between px-0.5">
-          <div className="flex items-center gap-2.5">
-            <MeetRecLogo
-              className="h-7 w-7"
-              recording={meters.recording}
-              paused={meters.paused}
-            />
-            <div className="flex items-center gap-2.5">
-              <h1 className="text-base font-semibold tracking-tight text-[#F4F4F5]">
-                MeetRec
-              </h1>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-[#111116] px-2 py-0.5 text-[11px] font-medium text-[#B4B4C2]">
-                <span className={`h-1.5 w-1.5 rounded-full ${statusDotClass}`} />
-                {statusLabel}
-              </span>
-            </div>
+    <main className="mx-auto flex min-h-screen max-w-[500px] flex-col gap-3.5 p-4 text-[#F7F5FF]">
+      <header className="flex items-center justify-between px-1">
+        <div className="flex items-center gap-3">
+          <MeetRecLogo
+            className="h-8 w-8"
+            recording={meters.recording}
+            paused={meters.paused}
+          />
+          <div>
+            <p className="text-[11px] font-medium leading-none text-[#CFC8EC]">
+              Desktop Recorder
+            </p>
+            <h1 className="mt-0.5 text-lg font-bold leading-tight tracking-tight text-white">
+              MeetRec
+            </h1>
           </div>
+        </div>
 
+        <button
+          type="button"
+          onClick={() => setShowSettings(true)}
+          aria-label="Open settings"
+          title="Settings"
+          className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-[#2F2A50] text-[#F4C98E] shadow-[0_8px_18px_-8px_rgba(18,14,38,0.65)] transition-colors hover:bg-[#3A3461] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F4C98E]"
+        >
+          <SettingsIcon className="h-4 w-4" strokeWidth={2} />
+        </button>
+      </header>
+
+      {banner && (
+        <div className="flex items-start justify-between gap-2 rounded-2xl bg-[#F43F5E]/20 px-3.5 py-2.5 text-xs text-white ring-1 ring-[#F43F5E]/40">
+          <span className="leading-snug">{banner}</span>
           <button
             type="button"
-            onClick={() => setShowSettings(true)}
-            aria-label="Open settings"
-            title="Settings"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-white/[0.08] bg-[#111116] text-[#9A9AAA] transition-colors hover:border-white/[0.16] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F43F5E]"
+            onClick={() => setBanner(null)}
+            aria-label="Dismiss message"
+            className="shrink-0 rounded-lg p-0.5 text-[#FFD6DE] hover:bg-white/10 hover:text-white"
           >
-            <SettingsIcon className="h-4 w-4" strokeWidth={1.9} />
+            <X className="h-3.5 w-3.5" strokeWidth={2} />
           </button>
-        </header>
+        </div>
+      )}
 
-        {banner && (
-          <div className="flex items-start justify-between gap-2 rounded-xl border border-[#F43F5E]/35 bg-[#F43F5E]/10 px-3 py-2 text-xs text-[#F4F4F5]">
-            <span className="leading-snug">{banner}</span>
-            <button
-              type="button"
-              onClick={() => setBanner(null)}
-              aria-label="Dismiss message"
-              className="shrink-0 rounded p-0.5 text-[#C4C4D0] hover:bg-white/[0.06] hover:text-white"
-            >
-              <X className="h-3.5 w-3.5" strokeWidth={2} />
-            </button>
-          </div>
-        )}
-
-        <ModeSwitcher
-          mode={mode}
-          fps={fps}
-          showCursor={showCursor}
-          disabled={meters.recording}
-          onModeChange={setMode}
-          onFpsChange={setFps}
-          onCursorChange={setShowCursor}
-        />
-
-        <WindowPicker
-          windows={windows}
-          browsers={browsers}
-          selectedHwnd={selectedHwnd}
-          disabled={meters.recording}
-          loading={loadingWindows}
-          onSelect={handleSelectWindow}
-          onRefresh={refreshWindows}
-          onLaunchBrowser={handleLaunchBrowser}
-        />
-
-        {/* Unified studio audio mixer */}
-        <section
-          aria-label="Audio mixer"
-          className="divide-y divide-white/[0.06] rounded-2xl border border-white/[0.07] bg-[#111116]"
-        >
-          <AudioMeterCard
-            title="Window Audio"
-            kind="window"
-            peakDb={meters.window_peak_db}
-            rmsDb={meters.window_rms_db}
-            gain={settings?.window_gain ?? 1.0}
-            muted={settings?.window_muted ?? false}
-            hasTarget={selectedHwnd !== null}
-            silentWarning={silentWarning}
-            onGainChange={(v) => handleGainChange("window", v)}
-            onMuteToggle={() => handleMuteToggle("window")}
-          />
-
-          <AudioMeterCard
-            title="Microphone"
-            kind="mic"
-            peakDb={meters.mic_peak_db}
-            rmsDb={meters.mic_rms_db}
-            gain={settings?.mic_gain ?? 1.0}
-            muted={settings?.mic_muted ?? false}
-            hasTarget={true}
-            mics={mics}
-            selectedMicId={settings?.mic_device_id ?? null}
-            disabledGain={meters.recording}
-            onGainChange={(v) => handleGainChange("mic", v)}
-            onMuteToggle={() => handleMuteToggle("mic")}
-            onMicDeviceChange={handleMicDeviceChange}
-          />
-        </section>
-      </div>
-
-      <RecordDock
-        saveDir={settings?.save_dir ?? "Downloads"}
+      {/* Signature Warm Apricot Hero Card */}
+      <HeroRecorderCard
+        mode={mode}
+        fps={fps}
+        showCursor={showCursor}
         hasTarget={selectedHwnd !== null}
         recording={meters.recording}
         paused={meters.paused}
         elapsedMs={meters.elapsed_ms}
         busy={busy}
-        lastResult={lastResult}
-        onPickFolder={handlePickFolder}
+        selectedTitle={selectedWindow?.title ?? null}
+        onModeChange={setMode}
+        onFpsChange={setFps}
+        onCursorChange={setShowCursor}
         onStart={handleStart}
         onPauseResume={handlePauseResume}
         onStop={handleStop}
+      />
+
+      {/* Target Window Picker */}
+      <WindowPicker
+        windows={windows}
+        browsers={browsers}
+        selectedHwnd={selectedHwnd}
+        disabled={meters.recording}
+        loading={loadingWindows}
+        onSelect={handleSelectWindow}
+        onRefresh={refreshWindows}
+        onLaunchBrowser={handleLaunchBrowser}
+      />
+
+      {/* Unified Mixer with Dotted Tactile Pastel Sliders */}
+      <section
+        aria-label="Audio mixer"
+        className="divide-y divide-white/[0.08] rounded-[24px] bg-[#2F2A50] shadow-[0_12px_28px_-12px_rgba(18,14,38,0.65)]"
+      >
+        <AudioMeterCard
+          title="Window Audio"
+          kind="window"
+          peakDb={meters.window_peak_db}
+          rmsDb={meters.window_rms_db}
+          gain={settings?.window_gain ?? 1.0}
+          muted={settings?.window_muted ?? false}
+          hasTarget={selectedHwnd !== null}
+          silentWarning={silentWarning}
+          onGainChange={(v) => handleGainChange("window", v)}
+          onMuteToggle={() => handleMuteToggle("window")}
+        />
+
+        <AudioMeterCard
+          title="Microphone"
+          kind="mic"
+          peakDb={meters.mic_peak_db}
+          rmsDb={meters.mic_rms_db}
+          gain={settings?.mic_gain ?? 1.0}
+          muted={settings?.mic_muted ?? false}
+          hasTarget={true}
+          mics={mics}
+          selectedMicId={settings?.mic_device_id ?? null}
+          disabledGain={meters.recording}
+          onGainChange={(v) => handleGainChange("mic", v)}
+          onMuteToggle={() => handleMuteToggle("mic")}
+          onMicDeviceChange={handleMicDeviceChange}
+        />
+      </section>
+
+      {/* Receipt-style Last Recording Card */}
+      <RecordDock
+        saveDir={settings?.save_dir ?? "Downloads"}
+        recording={meters.recording}
+        lastResult={lastResult}
+        onPickFolder={handlePickFolder}
         onOpenFile={handleOpenFile}
       />
 
