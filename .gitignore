@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Build installers & local outputs
+installer/
+src-tauri/target/

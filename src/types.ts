@@ -7,6 +7,12 @@ export interface WindowInfo {
   shares_process_with_other_windows: boolean;
 }
 
+export interface BrowserInfo {
+  id: string;
+  name: string;
+  exe_name: string;
+}
+
 export interface MicDeviceInfo {
   id: string;
   name: string;

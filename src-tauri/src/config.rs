@@ -166,7 +166,7 @@ mod tests {
 
     #[test]
     fn sanitize_removes_invalid_chars_and_limits_to_40_chars() {
-        let raw = r#"Meet: kuliah/AI *baru*? <"2026"> | Sesi Panjang Banget Sekali Hari Ini"#;
+        let raw = r#"Meet: Weekly/AI *sync*? <"2026"> | Very Long Meeting Title Here Today"#;
         let out = sanitize_filename(raw);
         for bad in ['\\', '/', ':', '*', '?', '"', '<', '>', '|'] {
             assert!(!out.contains(bad), "unexpected invalid char: {bad}");

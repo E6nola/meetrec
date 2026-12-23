@@ -4,7 +4,7 @@ pub mod encoder;
 pub mod engine;
 pub mod video;
 pub mod window_enum;
-pub mod zen_launcher;
+pub mod browser_launcher;
 
 use std::process::Command;
 use std::sync::{Arc, Mutex};
@@ -375,13 +375,13 @@ fn set_mute(app: AppHandle, state: State<'_, AppState>, source: String, muted: b
 }
 
 #[tauri::command]
-fn zen_available() -> bool {
-    zen_launcher::find_zen().is_some()
+fn list_browsers() -> Vec<browser_launcher::BrowserInfo> {
+    browser_launcher::list_installed_browsers()
 }
 
 #[tauri::command]
-fn launch_zen_isolated(url: Option<String>) -> Result<u32, String> {
-    zen_launcher::launch_isolated(url)
+fn launch_browser_isolated(browser_id: String, url: Option<String>) -> Result<u32, String> {
+    browser_launcher::launch_isolated(&browser_id, url)
 }
 
 #[tauri::command]
@@ -441,8 +441,8 @@ pub fn run() {
             stop_recording,
             set_gain,
             set_mute,
-            zen_available,
-            launch_zen_isolated,
+            list_browsers,
+            launch_browser_isolated,
             open_in_explorer,
         ])
         .run(tauri::generate_context!())

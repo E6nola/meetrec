@@ -1,4 +1,4 @@
-import { Folder, FolderOpen, Pause, Play, Square } from "lucide-react";
+import { CheckCircle2, Folder, FolderOpen, Pause, Play, Square } from "lucide-react";
 import { RecordingResult } from "../types";
 
 interface RecordDockProps {
@@ -29,7 +29,7 @@ function shortenPath(path: string): string {
   if (!path) return "Downloads";
   const parts = path.split(/[\\/]/).filter(Boolean);
   if (parts.length <= 2) return path;
-  return `...\\${parts[parts.length - 2]}\\${parts[parts.length - 1]}`;
+  return `…\\${parts[parts.length - 2]}\\${parts[parts.length - 1]}`;
 }
 
 function fileBasename(path: string): string {
@@ -55,16 +55,43 @@ export function RecordDock({
 
   return (
     <section className="space-y-2.5">
-      <div className="flex items-center justify-between gap-2 rounded-xl border border-[#27272A] bg-[#121216] px-3 py-2.5">
+      {primaryFile && !recording && (
+        <div className="flex items-center justify-between gap-2.5 rounded-xl border border-[#2DD4BF]/25 bg-[#2DD4BF]/[0.07] px-3 py-2.5 text-xs">
+          <div className="flex min-w-0 flex-1 items-start gap-2">
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#2DD4BF]" strokeWidth={2} />
+            <div className="min-w-0">
+              <p className="truncate font-medium text-[#F4F4F5]">
+                {fileBasename(primaryFile)}
+              </p>
+              <p className="text-[11px] text-[#9A9AAA]">
+                Saved · {formatDuration(lastResult?.duration_ms ?? 0)}
+                {lastResult && lastResult.files.length > 1
+                  ? ` (+${lastResult.files.length - 1} separate tracks)`
+                  : ""}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => onOpenFile(primaryFile)}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/[0.1] bg-[#0B0B0F] px-2.5 py-1.5 text-[11px] font-medium text-[#F4F4F5] transition-colors hover:border-white/[0.2] hover:bg-[#16161D] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F43F5E]"
+          >
+            <FolderOpen className="h-3.5 w-3.5" strokeWidth={2} />
+            Show
+          </button>
+        </div>
+      )}
+
+      <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/[0.08] bg-[#111116] p-3 shadow-[0_8px_24px_rgba(0,0,0,0.45)]">
         <button
           type="button"
           disabled={recording}
           onClick={onPickFolder}
-          title={saveDir}
-          className="inline-flex min-w-0 items-center gap-1.5 rounded-md text-xs text-[#A1A1AA] transition-colors hover:text-[#F4F4F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F43F5E] disabled:opacity-60"
+          title={`Output folder: ${saveDir}`}
+          className="inline-flex min-w-0 items-center gap-2 rounded-lg px-1.5 py-1 text-xs text-[#9A9AAA] transition-colors hover:bg-white/[0.04] hover:text-[#F4F4F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F43F5E] disabled:opacity-50"
         >
-          <Folder className="h-3.5 w-3.5 shrink-0 text-[#A1A1AA]" strokeWidth={2} />
-          <span className="truncate">{shortenPath(saveDir)}</span>
+          <Folder className="h-4 w-4 shrink-0 text-[#7E7E90]" strokeWidth={1.8} />
+          <span className="truncate font-medium">{shortenPath(saveDir)}</span>
         </button>
 
         {!recording ? (
@@ -72,17 +99,19 @@ export function RecordDock({
             type="button"
             disabled={!hasTarget || busy}
             onClick={onStart}
-            className="inline-flex shrink-0 items-center gap-2 rounded-full bg-[#F43F5E] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#E11D48] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:cursor-not-allowed disabled:opacity-45"
+            className="inline-flex shrink-0 items-center gap-2.5 rounded-full bg-[#F43F5E] px-5 py-2.5 text-xs font-semibold text-white shadow-[0_6px_20px_-6px_rgba(244,63,94,0.65)] transition-all duration-150 hover:bg-[#E11D48] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none"
           >
-            <span className="h-2 w-2 rounded-full bg-white" />
-            Mulai Rekam
+            <span className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full border-[1.75px] border-white/95">
+              <span className="h-1.5 w-1.5 rounded-full bg-white" />
+            </span>
+            Start Recording
           </button>
         ) : (
           <div className="flex shrink-0 items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold tabular-nums text-[#F4F4F5]">
+            <span className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B0B0F] px-2.5 py-1.5 font-mono text-xs font-semibold tabular-nums text-[#F4F4F5]">
               <span
                 className={`h-2 w-2 rounded-full ${
-                  paused ? "bg-amber-400" : "animate-pulse bg-[#F43F5E]"
+                  paused ? "bg-amber-400" : "rec-dot-pulse bg-[#F43F5E]"
                 }`}
               />
               {formatDuration(elapsedMs)}
@@ -92,16 +121,17 @@ export function RecordDock({
               type="button"
               disabled={busy}
               onClick={onPauseResume}
-              className="inline-flex items-center gap-1 rounded-full border border-[#27272A] bg-[#09090B] px-3 py-1.5 text-xs font-medium text-[#F4F4F5] transition-colors hover:border-[#3F3F46] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F43F5E]"
+              aria-label={paused ? "Resume recording" : "Pause recording"}
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.1] bg-[#0B0B0F] px-3 py-2 text-xs font-medium text-[#F4F4F5] transition-colors hover:border-white/[0.2] hover:bg-[#191922] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F43F5E]"
             >
               {paused ? (
                 <>
-                  <Play className="h-3 w-3" strokeWidth={2} />
-                  Lanjut
+                  <Play className="h-3.5 w-3.5" strokeWidth={2} />
+                  Resume
                 </>
               ) : (
                 <>
-                  <Pause className="h-3 w-3" strokeWidth={2} />
+                  <Pause className="h-3.5 w-3.5" strokeWidth={2} />
                   Pause
                 </>
               )}
@@ -111,37 +141,14 @@ export function RecordDock({
               type="button"
               disabled={busy}
               onClick={onStop}
-              className="inline-flex items-center gap-1 rounded-full bg-[#F43F5E] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#E11D48] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#F43F5E] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#E11D48] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
             >
               <Square className="h-3 w-3 fill-current" strokeWidth={2} />
-              Stop &amp; Simpan
+              Stop
             </button>
           </div>
         )}
       </div>
-
-      {primaryFile && !recording && (
-        <div className="flex items-center justify-between gap-2 rounded-xl border border-[#34D399]/30 bg-[#34D399]/10 px-3 py-2 text-xs">
-          <div className="min-w-0 flex-1">
-            <p className="truncate font-medium text-[#F4F4F5]">
-              Tersimpan: {fileBasename(primaryFile)}
-            </p>
-            {lastResult && lastResult.files.length > 1 && (
-              <p className="text-xs text-[#A1A1AA]">
-                +{lastResult.files.length - 1} track terpisah juga disimpan
-              </p>
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={() => onOpenFile(primaryFile)}
-            className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#27272A] bg-[#09090B] px-2.5 py-1 text-xs font-medium text-[#F4F4F5] transition-colors hover:border-[#3F3F46] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F43F5E]"
-          >
-            <FolderOpen className="h-3.5 w-3.5" strokeWidth={2} />
-            Buka Folder
-          </button>
-        </div>
-      )}
     </section>
   );
 }

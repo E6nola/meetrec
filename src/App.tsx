@@ -3,14 +3,15 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { Settings as SettingsIcon, X } from "lucide-react";
 
-import logoUrl from "./assets/logo.svg";
 import "./App.css";
 import { AudioMeterCard } from "./components/AudioMeterCard";
+import { MeetRecLogo } from "./components/MeetRecLogo";
 import { ModeSwitcher } from "./components/ModeSwitcher";
 import { RecordDock } from "./components/RecordDock";
 import { SettingsModal } from "./components/SettingsModal";
 import { WindowPicker } from "./components/WindowPicker";
 import {
+  BrowserInfo,
   MetersPayload,
   MicDeviceInfo,
   RecordMode,
@@ -31,9 +32,9 @@ const INITIAL_METERS: MetersPayload = {
 
 function App() {
   const [windows, setWindows] = useState<WindowInfo[]>([]);
+  const [browsers, setBrowsers] = useState<BrowserInfo[]>([]);
   const [mics, setMics] = useState<MicDeviceInfo[]>([]);
   const [selectedHwnd, setSelectedHwnd] = useState<number | null>(null);
-  const [zenAvailable, setZenAvailable] = useState(false);
 
   const [mode, setMode] = useState<RecordMode>("audio");
   const [fps, setFps] = useState(30);
@@ -66,16 +67,16 @@ function App() {
   useEffect(() => {
     (async () => {
       try {
-        const [cfg, micList, hasZen] = await Promise.all([
+        const [cfg, micList, browserList] = await Promise.all([
           invoke<Settings>("get_settings"),
           invoke<MicDeviceInfo[]>("list_mics"),
-          invoke<boolean>("zen_available"),
+          invoke<BrowserInfo[]>("list_browsers"),
         ]);
         setSettings(cfg);
         setFps(cfg.video_fps === 15 ? 15 : 30);
         setShowCursor(cfg.show_cursor);
         setMics(micList);
-        setZenAvailable(hasZen);
+        setBrowsers(browserList);
       } catch (err) {
         setBanner(String(err));
       }
@@ -129,10 +130,10 @@ function App() {
     }
   }
 
-  async function handleLaunchZen() {
+  async function handleLaunchBrowser(browserId: string) {
     setBanner(null);
     try {
-      await invoke("launch_zen_isolated", { url: null });
+      await invoke("launch_browser_isolated", { browserId, url: null });
       window.setTimeout(() => {
         refreshWindows();
       }, 1500);
@@ -269,33 +270,58 @@ function App() {
     }
   }
 
+  const statusLabel = meters.recording
+    ? meters.paused
+      ? "Paused"
+      : "Recording"
+    : "Ready";
+
+  const statusDotClass = meters.recording
+    ? meters.paused
+      ? "bg-amber-400"
+      : "rec-dot-pulse bg-[#F43F5E]"
+    : "bg-[#2DD4BF]";
+
   return (
-    <main className="mx-auto flex min-h-screen max-w-[480px] flex-col gap-3 bg-[#09090B] p-4 text-[#F4F4F5]">
-      <div className="flex flex-1 flex-col gap-3">
-        <header className="flex items-center justify-between">
+    <main className="mx-auto flex min-h-screen max-w-[520px] flex-col gap-3.5 p-4 text-[#F4F4F5]">
+      <div className="flex flex-1 flex-col gap-3.5">
+        <header className="flex items-center justify-between px-0.5">
           <div className="flex items-center gap-2.5">
-            <img src={logoUrl} alt="MeetRec" className="h-6 w-6" />
-            <h1 className="text-base font-semibold tracking-tight text-[#F4F4F5]">MeetRec</h1>
+            <MeetRecLogo
+              className="h-7 w-7"
+              recording={meters.recording}
+              paused={meters.paused}
+            />
+            <div className="flex items-center gap-2.5">
+              <h1 className="text-base font-semibold tracking-tight text-[#F4F4F5]">
+                MeetRec
+              </h1>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-[#111116] px-2 py-0.5 text-[11px] font-medium text-[#B4B4C2]">
+                <span className={`h-1.5 w-1.5 rounded-full ${statusDotClass}`} />
+                {statusLabel}
+              </span>
+            </div>
           </div>
+
           <button
             type="button"
             onClick={() => setShowSettings(true)}
-            aria-label="Buka Pengaturan"
-            title="Pengaturan"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#27272A] bg-[#121216] text-[#A1A1AA] transition-colors hover:border-[#3F3F46] hover:text-[#F4F4F5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F43F5E]"
+            aria-label="Open settings"
+            title="Settings"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-white/[0.08] bg-[#111116] text-[#9A9AAA] transition-colors hover:border-white/[0.16] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F43F5E]"
           >
-            <SettingsIcon className="h-4 w-4" strokeWidth={2} />
+            <SettingsIcon className="h-4 w-4" strokeWidth={1.9} />
           </button>
         </header>
 
         {banner && (
-          <div className="flex items-start justify-between gap-2 rounded-xl border border-[#F43F5E]/40 bg-[#F43F5E]/10 px-3 py-2 text-xs text-[#F4F4F5]">
+          <div className="flex items-start justify-between gap-2 rounded-xl border border-[#F43F5E]/35 bg-[#F43F5E]/10 px-3 py-2 text-xs text-[#F4F4F5]">
             <span className="leading-snug">{banner}</span>
             <button
               type="button"
               onClick={() => setBanner(null)}
-              aria-label="Tutup pesan"
-              className="shrink-0 text-[#A1A1AA] hover:text-[#F4F4F5]"
+              aria-label="Dismiss message"
+              className="shrink-0 rounded p-0.5 text-[#C4C4D0] hover:bg-white/[0.06] hover:text-white"
             >
               <X className="h-3.5 w-3.5" strokeWidth={2} />
             </button>
@@ -314,16 +340,20 @@ function App() {
 
         <WindowPicker
           windows={windows}
+          browsers={browsers}
           selectedHwnd={selectedHwnd}
-          zenAvailable={zenAvailable}
           disabled={meters.recording}
           loading={loadingWindows}
           onSelect={handleSelectWindow}
           onRefresh={refreshWindows}
-          onLaunchZen={handleLaunchZen}
+          onLaunchBrowser={handleLaunchBrowser}
         />
 
-        <div className="space-y-2.5">
+        {/* Unified studio audio mixer */}
+        <section
+          aria-label="Audio mixer"
+          className="divide-y divide-white/[0.06] rounded-2xl border border-white/[0.07] bg-[#111116]"
+        >
           <AudioMeterCard
             title="Window Audio"
             kind="window"
@@ -352,7 +382,7 @@ function App() {
             onMuteToggle={() => handleMuteToggle("mic")}
             onMicDeviceChange={handleMicDeviceChange}
           />
-        </div>
+        </section>
       </div>
 
       <RecordDock

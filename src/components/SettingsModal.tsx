@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { RotateCcw, X } from "lucide-react";
 import { Settings } from "../types";
 
@@ -24,6 +24,14 @@ export function SettingsModal({
   const [showCursor, setShowCursor] = useState(settings.show_cursor);
   const [saving, setSaving] = useState(false);
 
+  useEffect(() => {
+    function handleEsc(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+    }
+    document.addEventListener("keydown", handleEsc);
+    return () => document.removeEventListener("keydown", handleEsc);
+  }, [onClose]);
+
   async function handleSave() {
     setSaving(true);
     try {
@@ -43,26 +51,29 @@ export function SettingsModal({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Pengaturan MeetRec"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4"
+      aria-label="MeetRec Settings"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
     >
-      <div className="w-full max-w-sm space-y-4 rounded-xl border border-[#27272A] bg-[#121216] p-4 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-[#27272A] pb-2.5">
-          <h2 className="text-sm font-semibold text-[#F4F4F5]">Pengaturan</h2>
+      <div className="w-full max-w-sm space-y-4 rounded-2xl border border-white/[0.1] bg-[#13131A] p-4 shadow-[0_24px_60px_rgba(0,0,0,0.7)]">
+        <div className="flex items-center justify-between border-b border-white/[0.07] pb-3">
+          <h2 className="text-sm font-semibold tracking-tight text-[#F4F4F5]">Settings</h2>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Tutup pengaturan"
-            className="rounded-md p-1 text-[#A1A1AA] transition-colors hover:bg-[#27272A] hover:text-[#F4F4F5]"
+            aria-label="Close settings"
+            className="rounded-lg p-1 text-[#9090A0] transition-colors hover:bg-white/[0.07] hover:text-white"
           >
             <X className="h-4 w-4" strokeWidth={2} />
           </button>
         </div>
 
         <div className="space-y-3 text-xs">
-          <div className="space-y-1.5">
-            <label className="block font-medium text-[#F4F4F5]">Folder Simpan Rekaman</label>
-            <div className="rounded-lg border border-[#27272A] bg-[#09090B] px-2.5 py-2 font-mono text-xs break-all text-[#A1A1AA]">
+          <div className="space-y-2">
+            <label className="block font-medium text-[#E4E4E7]">Output folder</label>
+            <div className="rounded-xl border border-white/[0.07] bg-[#0B0B0F] px-3 py-2 font-mono text-[11px] break-all text-[#9A9AAA]">
               {settings.save_dir}
             </div>
             <div className="flex items-center gap-2">
@@ -70,23 +81,23 @@ export function SettingsModal({
                 type="button"
                 disabled={recording}
                 onClick={onPickFolder}
-                className="rounded-lg border border-[#27272A] bg-[#09090B] px-2.5 py-1.5 text-xs font-medium text-[#F4F4F5] hover:border-[#3F3F46] disabled:opacity-50"
+                className="rounded-lg border border-white/[0.1] bg-[#0B0B0F] px-3 py-1.5 text-xs font-medium text-[#F4F4F5] transition-colors hover:border-white/[0.2] disabled:opacity-50"
               >
-                Pilih Folder
+                Choose Folder
               </button>
               <button
                 type="button"
                 disabled={recording}
                 onClick={onResetFolder}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#27272A] bg-[#09090B] px-2.5 py-1.5 text-xs font-medium text-[#A1A1AA] hover:border-[#3F3F46] hover:text-[#F4F4F5] disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.07] bg-[#0B0B0F] px-2.5 py-1.5 text-xs font-medium text-[#9A9AAA] transition-colors hover:border-white/[0.16] hover:text-white disabled:opacity-50"
               >
                 <RotateCcw className="h-3 w-3" strokeWidth={2} />
-                Reset ke Downloads
+                Reset
               </button>
             </div>
           </div>
 
-          <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-[#27272A] bg-[#09090B] p-2.5">
+          <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-white/[0.07] bg-[#0B0B0F] p-3">
             <input
               type="checkbox"
               disabled={recording}
@@ -95,26 +106,26 @@ export function SettingsModal({
               className="mt-0.5 h-3.5 w-3.5 rounded accent-[#F43F5E]"
             />
             <span className="space-y-0.5">
-              <span className="block font-medium text-[#F4F4F5]">Simpan track terpisah</span>
-              <span className="block text-xs text-[#A1A1AA]">
-                Selain file gabungan, simpan juga _window.m4a dan _mic.m4a
+              <span className="block font-medium text-[#F4F4F5]">Save separate tracks</span>
+              <span className="block text-[11px] leading-snug text-[#9090A0]">
+                Exports isolated _window.m4a and _mic.m4a alongside the mixed file.
               </span>
             </span>
           </label>
 
-          <div className="space-y-1.5 rounded-lg border border-[#27272A] bg-[#09090B] p-2.5">
+          <div className="space-y-2.5 rounded-xl border border-white/[0.07] bg-[#0B0B0F] p-3">
             <div className="flex items-center justify-between">
-              <span className="font-medium text-[#F4F4F5]">Default FPS Video</span>
-              <div className="flex gap-1.5">
+              <span className="font-medium text-[#F4F4F5]">Default video FPS</span>
+              <div className="inline-flex rounded-lg border border-white/[0.07] bg-[#13131A] p-0.5">
                 {[15, 30].map((val) => (
                   <button
                     key={val}
                     type="button"
                     onClick={() => setVideoFps(val)}
-                    className={`rounded-md border px-2 py-0.5 text-xs font-medium tabular-nums ${
+                    className={`rounded-md px-2.5 py-1 text-xs font-medium tabular-nums transition-colors ${
                       videoFps === val
-                        ? "border-[#F43F5E]/60 bg-[#F43F5E]/15 text-[#F4F4F5]"
-                        : "border-[#27272A] bg-[#121216] text-[#A1A1AA]"
+                        ? "bg-[#23232F] text-[#F4F4F5]"
+                        : "text-[#9090A0] hover:text-[#E4E4E7]"
                     }`}
                   >
                     {val}
@@ -123,33 +134,33 @@ export function SettingsModal({
               </div>
             </div>
 
-            <label className="flex cursor-pointer items-center gap-2 pt-1 text-xs text-[#F4F4F5]">
+            <label className="flex cursor-pointer items-center gap-2 text-xs text-[#E4E4E7]">
               <input
                 type="checkbox"
                 checked={showCursor}
                 onChange={(e) => setShowCursor(e.target.checked)}
                 className="h-3.5 w-3.5 rounded accent-[#F43F5E]"
               />
-              Tampilkan kursor secara default
+              Show mouse cursor by default
             </label>
           </div>
         </div>
 
-        <div className="flex justify-end gap-2 border-t border-[#27272A] pt-3">
+        <div className="flex justify-end gap-2 border-t border-white/[0.07] pt-3">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-[#27272A] bg-[#09090B] px-3 py-1.5 text-xs font-medium text-[#A1A1AA] hover:text-[#F4F4F5]"
+            className="rounded-lg border border-white/[0.08] bg-[#0B0B0F] px-3.5 py-1.5 text-xs font-medium text-[#A1A1B0] transition-colors hover:text-white"
           >
-            Batal
+            Cancel
           </button>
           <button
             type="button"
             disabled={saving}
             onClick={handleSave}
-            className="rounded-lg bg-[#F43F5E] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#E11D48] disabled:opacity-50"
+            className="rounded-lg bg-[#F43F5E] px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#E11D48] disabled:opacity-50"
           >
-            Simpan
+            Save
           </button>
         </div>
       </div>
