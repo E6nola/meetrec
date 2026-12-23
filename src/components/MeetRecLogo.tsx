@@ -9,7 +9,6 @@ export function MeetRecLogo({
   recording = false,
   paused = false,
 }: MeetRecLogoProps) {
-  const dotColor = recording && paused ? "#F59E0B" : "#F43F5E";
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -18,13 +17,14 @@ export function MeetRecLogo({
       aria-hidden="true"
       className={className}
     >
-      <circle cx="32" cy="32" r="22" stroke="#F4F4F5" strokeWidth="6" />
+      <circle cx="32" cy="32" r="22" stroke="#FFFFFF" strokeWidth="6" />
       <circle
         cx="32"
         cy="32"
         r="11"
-        fill={dotColor}
+        fill="#FFFFFF"
         className={recording && !paused ? "rec-dot-pulse" : undefined}
+        opacity={recording && paused ? 0.65 : 1}
       />
     </svg>
   );
